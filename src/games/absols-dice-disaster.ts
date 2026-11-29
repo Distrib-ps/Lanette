@@ -94,7 +94,7 @@ class AbsolsDiceDisaster extends ScriptedGame {
 						for (const i in this.players) {
 							if (this.players[i] === this.bestPlayer!) {
 								if (this.roundDiceRoll === this.bestBid) this.unlockAchievement(this.players[i], AbsolsDiceDisaster.achievements.onpoint);
-								if (this.roundDiceRoll === 100) this.unlockAchievement(this.players[i], AbsolsDiceDisaster.achievements.allin);
+								if ((this.roundDiceRoll === 100) and ((this.roundDiceRoll === this.bestBid))) this.unlockAchievement(this.players[i], AbsolsDiceDisaster.achievements.allin);
 								continue;
 							}
 							this.players[i].eliminated = true;
