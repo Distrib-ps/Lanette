@@ -791,6 +791,7 @@ export const commands: BaseCommandDefinitions = {
 				time: Date.now(),
 			};
 			Storage.tryExportDatabase(room.id);
+			Games.startQueuedTournamentGameTimer(room);
 
 			this.say("The next tournament game has been set to **" + format.name + "**! It will start after the cooldown.");
 		},
@@ -848,7 +849,8 @@ export const commands: BaseCommandDefinitions = {
 				return;
 			}
 
-			const remainingCooldown = Games.getRemainingTournamentGameCooldown(tournamentRoom);
+			const remainingCooldown = Math.max(Games.getRemainingTournamentGameCooldown(tournamentRoom),
+				Games.getRemainingAutoCreateTime(tournamentRoom, 'tournament'));
 
 			let html = "<div class='infobox infobox-limited'><b>Next queued" + (this.pm ? " " + tournamentRoom.title : "") +
 				" tournament game</b>: " + format.name + "<br />";

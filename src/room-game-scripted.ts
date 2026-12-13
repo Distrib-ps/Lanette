@@ -429,7 +429,15 @@ export class ScriptedGame extends Game {
 	errorEnd(): void {
 		this.say("Ending the game due to an error.");
 		Games.disableFormat(this.format);
+		const autoCreateRoom = this.getTournamentGameAutoCreateRoom();
 		this.deallocate(false);
+		if (autoCreateRoom) Games.restoreTournamentGameAutoCreateTimer(autoCreateRoom);
+	}
+
+	getTournamentGameAutoCreateRoom(): Room | undefined {
+		if (!this.format.tournamentGame || this.parentGame || this.internalGame || this.isMiniGame ||
+			this.isPmActivity(this.room)) return;
+		return this.room;
 	}
 
 	getHighlightPhrase(): string {
@@ -751,8 +759,10 @@ export class ScriptedGame extends Game {
 			}
 		}
 
+		const autoCreateRoom = this.getTournamentGameAutoCreateRoom();
 		this.ended = true;
 		this.deallocate(true);
+		if (autoCreateRoom) Games.restoreTournamentGameAutoCreateTimer(autoCreateRoom);
 	}
 
 	cleanupTimers(): void {

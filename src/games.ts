@@ -1539,6 +1539,11 @@ export class Games {
 				return;
 			}
 
+			if (type === 'tournament' && (room.game || room.userHostedGame)) {
+				this.setAutoCreateTimer(room, type, 60 * 1000);
+				return;
+			}
+
 			delete this.autoCreateTimerData[room.id];
 			const database = Storage.getDatabase(room);
 			const now = Date.now();
@@ -1573,6 +1578,47 @@ export class Games {
 				CommandParser.parse(room, Users.self, Config.commandCharacter + "nexthost", now);
 			}
 		}, timer);
+	}
+
+	getRemainingAutoCreateTime(room: Room, type: AutoCreateTimerType): number {
+		if (!(room.id in this.autoCreateTimerData) || this.autoCreateTimerData[room.id].type !== type) return 0;
+		return this.autoCreateTimerData[room.id].endTime - Date.now();
+	}
+
+	getTournamentGameAutoCreateMinutes(room: Room): number | undefined {
+		if (!Config.allowTournamentGames || !Config.allowTournamentGames.includes(room.id) ||
+			!Config.tournamentGameAutoCreateTimers || !(room.id in Config.tournamentGameAutoCreateTimers)) return;
+		return Config.tournamentGameAutoCreateTimers[room.id];
+	}
+
+	setTournamentGameAutoCreateTimer(room: Room, autoCreateTimer?: number): void {
+		const autoCreateMinutes = this.getTournamentGameAutoCreateMinutes(room);
+		if (autoCreateMinutes === undefined) return;
+
+		if (!autoCreateTimer) {
+			autoCreateTimer = autoCreateMinutes;
+			if (Config.tournamentGameCooldownTimers && room.id in Config.tournamentGameCooldownTimers) {
+				autoCreateTimer += Config.tournamentGameCooldownTimers[room.id];
+			}
+		}
+
+		this.setAutoCreateTimer(room, 'tournament', autoCreateTimer * 60 * 1000);
+	}
+
+	restoreTournamentGameAutoCreateTimer(room: Room): void {
+		if (room.id in this.autoCreateTimers || room.game || room.userHostedGame) return;
+		this.setTournamentGameAutoCreateTimer(room);
+	}
+
+	startQueuedTournamentGameTimer(room: Room): void {
+		const autoCreateMinutes = this.getTournamentGameAutoCreateMinutes(room);
+		if (autoCreateMinutes === undefined || room.game || room.userHostedGame) return;
+		if (room.id in this.autoCreateTimerData && this.autoCreateTimerData[room.id].type !== 'tournament') return;
+
+		const timer = Math.max(5 * 1000, Math.max(0, this.getRemainingTournamentGameCooldown(room)) + (autoCreateMinutes * 60 * 1000));
+		if (room.id in this.autoCreateTimers && this.getRemainingAutoCreateTime(room, 'tournament') <= timer) return;
+
+		this.setAutoCreateTimer(room, 'tournament', timer);
 	}
 
 	setGameCooldownMessageTimer(room: Room, minigameCooldownMinutes: number, timer?: number): void {

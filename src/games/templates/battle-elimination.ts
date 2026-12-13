@@ -2281,15 +2281,7 @@ export abstract class BattleElimination extends ScriptedGame {
 	}
 
 	setAutoCreateTimer(autoCreateTimer?: number): void {
-		if (Config.tournamentGameAutoCreateTimers && this.room.id in Config.tournamentGameAutoCreateTimers) {
-			if (!autoCreateTimer) {
-				autoCreateTimer = Config.tournamentGameAutoCreateTimers[this.room.id];
-				if (Config.tournamentGameCooldownTimers && this.room.id in Config.tournamentGameCooldownTimers) {
-					autoCreateTimer += Config.tournamentGameCooldownTimers[this.room.id];
-				}
-			}
-			Games.setAutoCreateTimer(this.room, 'tournament', autoCreateTimer * 60 * 1000);
-		}
+		Games.setTournamentGameAutoCreateTimer(this.room, autoCreateTimer);
 	}
 
 	getRequiredCustomRules?(): string[];

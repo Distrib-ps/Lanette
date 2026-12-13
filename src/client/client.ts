@@ -631,6 +631,7 @@ export class Client {
 
 				Tournaments.setNextTournament(room);
 				Games.setNextScheduledGame(room);
+				Games.restoreTournamentGameAutoCreateTimer(room);
 			}
 
 			if (room.id in Rooms.createListeners) {
