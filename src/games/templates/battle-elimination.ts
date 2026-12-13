@@ -270,23 +270,27 @@ export abstract class BattleElimination extends ScriptedGame {
 		const threeVsThree = !this.usesCloakedPokemon && this.startingTeamsLength === 3 && !this.additionsPerRound;
 
 		if (!this.usesCloakedPokemon && ruleTable.minTeamSize > this.startingTeamsLength) {
-			this.say("You can only change the format to one that allows bringing only " + this.startingTeamsLength + " Pokemon.");
+			this.say(battleFormat.name + " requires bringing at least " + ruleTable.minTeamSize + " Pokemon. You can only change the " +
+				"format to one that allows bringing only " + this.startingTeamsLength + " Pokemon.");
 			return false;
 		}
 
 		if (threeVsThree) {
 			if (ruleTable.maxTeamSize < 3) {
-				this.say("You can only change the format to one that allows bringing 3 or more Pokemon.");
+				this.say(battleFormat.name + " only allows bringing " + ruleTable.maxTeamSize + " Pokemon. You can only change the " +
+					"format to one that allows bringing 3 or more Pokemon.");
 				return false;
 			}
 		} else if (twoVsTwo) {
 			if (ruleTable.maxTeamSize < 2) {
-				this.say("You can only change the format to one that allows bringing 2 or more Pokemon.");
+				this.say(battleFormat.name + " only allows bringing " + ruleTable.maxTeamSize + " Pokemon. You can only change the " +
+					"format to one that allows bringing 2 or more Pokemon.");
 				return false;
 			}
 		} else if (!oneVsOne) {
 			if (ruleTable.maxTeamSize < 6) {
-				this.say("You can only change the format to one that allows bringing 6 or more Pokemon.");
+				this.say(battleFormat.name + " only allows bringing " + ruleTable.maxTeamSize + " Pokemon. You can only change the " +
+					"format to one that allows bringing 6 or more Pokemon.");
 				return false;
 			}
 		}
