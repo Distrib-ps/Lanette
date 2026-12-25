@@ -435,37 +435,43 @@ export class Websocket {
 				Tools.logException(error, "Error during client connect response");
 			});
 			response.on('end', () => {
+				let config: IServerConfig = {host: 'showdown', id: 'showdown', port: 443};
 				const configData = data.split('var config = ')[1];
 				if (configData) {
-					let config = JSON.parse(configData.split(';')[0]) as IServerConfig | string;
-					// the config is potentially encoded twice by the server
-					if (typeof config === 'string') config = JSON.parse(config) as IServerConfig;
-					if (config.host) {
-						if (config.id) this.serverId = config.id;
-
-						let address: string;
-						if (config.host === 'showdown') {
-							address = 'wss://' + MAIN_HOST + ':' + (config.port || 443) + '/showdown/websocket';
-						} else {
-							address = 'ws://' + config.host + ':' + (config.port || 8000) + '/showdown/websocket';
-						}
-
-						const wsOptions: ws.ClientOptions = {
-							perMessageDeflate: Config.perMessageDeflate || false,
-							headers: {
-								"Cache-Control": "no-cache",
-								"User-Agent": "ws",
-							},
-							skipUTF8Validation: true,
-							allowSynchronousEvents: true,
-						};
-
-						this.ws = new ws(address, [], wsOptions);
-						this.pausedOutgoingMessages = false;
-						this.setClientListeners();
-
-						return;
+					 try {
+						let parsed = JSON.parse(configData.split(';')[0]) as IServerConfig | string;
+						if (typeof parsed === 'string') parsed = JSON.parse(parsed) as IServerConfig;
+						if (parsed && parsed.host) config = parsed;
+					} catch (e) {
+						// Fallback to default config when crossdomain.php returns non-JSON
 					}
+				}
+				
+				if (config.host) {
+					if (config.id) this.serverId = config.id;
+
+					let address: string;
+					if (config.host === 'showdown') {
+						address = 'wss://' + MAIN_HOST + ':' + (config.port || 443) + '/showdown/websocket';
+					} else {
+						address = 'ws://' + config.host + ':' + (config.port || 8000) + '/showdown/websocket';
+					}
+
+					const wsOptions: ws.ClientOptions = {
+						perMessageDeflate: Config.perMessageDeflate || false,
+						headers: {
+							"Cache-Control": "no-cache",
+							"User-Agent": "ws",
+						},
+						skipUTF8Validation: true,
+						allowSynchronousEvents: true,
+					};
+
+					this.ws = new ws(address, [], wsOptions);
+					this.pausedOutgoingMessages = false;
+					this.setClientListeners();
+
+					return;
 				}
 
 				Tools.warningLog('Error: failed to get data for server ' + this.serverAddress);
