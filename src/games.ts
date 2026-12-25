@@ -1534,6 +1534,8 @@ export class Games {
 
 		this.autoCreateTimerData[room.id] = {endTime: Date.now() + timer, type};
 		this.autoCreateTimers[room.id] = setTimeout(() => {
+			delete this.autoCreateTimers[room.id];
+
 			if (global.Games.isReloadInProgress() || (room.game && room.game.isMiniGame)) {
 				this.setAutoCreateTimer(room, type, 5 * 1000);
 				return;

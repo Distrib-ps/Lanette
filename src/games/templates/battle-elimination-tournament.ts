@@ -13,6 +13,7 @@ export abstract class BattleEliminationTournament extends BattleElimination {
 	tournamentCreated: boolean = false;
 	tournamentEnded: boolean = false;
 	tournamentStarted: boolean = false;
+	tournamentStartedWithoutGame: boolean = false;
 	usesTournamentStart = true;
 	usesTournamentJoin = true;
 
@@ -243,7 +244,17 @@ export abstract class BattleEliminationTournament extends BattleElimination {
 
 	onTournamentEnd(forceEnd?: boolean): void {
 		this.tournamentEnded = true;
-		if (forceEnd && !this.ended) this.end();
+		if (this.ended || (!forceEnd && this.started)) return;
+
+		const autoCreateRoom = this.getTournamentGameAutoCreateRoom();
+		if (forceEnd) {
+			this.end();
+		} else {
+			// the tournament was started manually before the game could start
+			this.deallocate(true);
+		}
+
+		if (autoCreateRoom) Games.restoreTournamentGameAutoCreateTimer(autoCreateRoom);
 	}
 
 	addTournamentPlayer(tournamentPlayer: Player): void {
@@ -297,7 +308,7 @@ export abstract class BattleEliminationTournament extends BattleElimination {
 	}
 
 	createBracketFromClientData(players: Dict<Player>, clientTournamentData?: IClientTournamentData): void {
-		if (!clientTournamentData || !clientTournamentData.rootNode) return;
+		if (!clientTournamentData || !clientTournamentData.rootNode || this.tournamentStartedWithoutGame) return;
 
 		if (this.treeRoot) {
 			// check for missed renames or Guest users
@@ -383,6 +394,14 @@ export abstract class BattleEliminationTournament extends BattleElimination {
 				if (!(this.players[i].id in players)) {
 					this.removePlayer(this.players[i].name, true);
 				}
+			}
+
+			if (this.playerCount < this.minPlayers) {
+				this.tournamentStartedWithoutGame = true;
+				if (this.advertisementInterval) clearInterval(this.advertisementInterval);
+				this.say("The tournament was started with fewer than " + this.minPlayers + " players so it will not count as " +
+					"a " + this.name + " game. The next tournament game will be created after it ends.");
+				return;
 			}
 
 			this.treeRoot = Tournaments.bracketToEliminationNode(clientTournamentData.rootNode, this.players);
