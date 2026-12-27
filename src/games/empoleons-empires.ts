@@ -193,7 +193,11 @@ const commands: GameCommandDefinitions<EmpoleonsEmpires> = {
 				return false;
 			}
 			if (alias.length > 15) {
-				user.say("Aliases must be shorter than 15 characters.");
+				user.say("Aliases must not be longer than 15 characters.");
+				return false;
+			}
+			if (/(.+?)\1{5,}/i.test(alias)) {
+				user.say("Aliases may not contain stretching.");
 				return false;
 			}
 
