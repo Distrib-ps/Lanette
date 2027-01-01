@@ -193,6 +193,43 @@ describe("Tournaments", () => {
 		Rooms.remove(room);
 	});
 
+	it('should use the next year\'s schedule after December', () => {
+		const room = createTestRoom();
+		const database = Storage.getDatabase(room);
+		const currentYear = new Date().getFullYear();
+		const nextYear = currentYear + 1;
+
+		// officials on the same day and officials that start on the previous day
+		const allTimes: [number, number][][] = [[[2, 30], [20, 30]], [[20, 30], [2, 30]]];
+		for (const times of allTimes) {
+			const createMonth = (format: string) => {
+				const days: Dict<{format: string, times: [number, number][]}> = {};
+				for (let i = 1; i <= 31; i++) {
+					days[i] = {format, times};
+				}
+				return {days};
+			};
+
+			database.officialTournamentSchedule = {years: {
+				[currentYear]: {months: {1: createMonth("gen8ou"), 12: createMonth("gen8uu")}},
+				[nextYear]: {months: {1: createMonth("gen8ru")}},
+			}};
+
+			Tournaments.loadRoomSchedule(room.id);
+
+			// @ts-expect-error
+			const officialTournaments = Tournaments.officialTournaments[room.id]!;
+			const nextYearStart = new Date(nextYear, 0, 2).getTime();
+			const nextYearTournaments = officialTournaments.filter(x => x.time >= nextYearStart);
+			assert(nextYearTournaments.length >= 30 * times.length);
+			for (const tournament of nextYearTournaments) {
+				assertStrictEqual(tournament.format, "gen8ru");
+			}
+		}
+
+		Rooms.remove(room);
+	});
+
 	it('should properly calculate all point multiplers', () => {
 		assertStrictEqual(Tournaments.getPlayersPointMultiplier(16), 1);
 		assertStrictEqual(Tournaments.getPlayersPointMultiplier(32), 1.5);

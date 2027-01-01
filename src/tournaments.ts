@@ -151,10 +151,9 @@ export class Tournaments {
 			scheduleDay++;
 			if (!scheduleDays[scheduleDay]) {
 				if (monthsAndYears.length) {
-					// incomplete schedule
-					if (!(monthsAndYears[0].month in schedule.months)) return false;
-
-					scheduleDays = schedule.months[monthsAndYears[0].month].days;
+					// the next month may be in the next year
+					const nextMonthAndYear = monthsAndYears[0];
+					scheduleDays = database.officialTournamentSchedule!.years[nextMonthAndYear.year].months[nextMonthAndYear.month].days;
 					scheduleDay = 1;
 				} else {
 					scheduleDay--;
