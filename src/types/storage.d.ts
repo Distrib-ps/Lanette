@@ -15,7 +15,7 @@ interface ILeaderboardEntry {
 	annualSources: Dict<number>;
 	current: number;
 	name: string;
-	/** Points from years before the current annual leaderboard; only tracked for `Config.allTimeTournamentLeaderboards` */
+	/** Points from years before the current annual leaderboard; only tracked for `Config.allTimeLeaderboards` */
 	previousYears?: number;
 	previousYearsSources?: Dict<number>;
 	sources: Dict<number>;

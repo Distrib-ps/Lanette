@@ -14,9 +14,7 @@ export class TournamentLeaderboard extends LeaderboardBase {
 			pointsName: 'point',
 		}));
 
-		if (Storage.hasAllTimeLeaderboard(htmlPage.room.id, this.leaderboardType)) {
-			this.cycleOptions.splice(1, 0, Storage.annualCycle, Storage.allTimeCycle);
-		}
+		this.addAllTimeCycles();
 
 		this.formatsInput = new FormatTextInput(htmlPage, this.commandPrefix, this.formatsInputCommand, {
 			label: "Filter by format(s)",
@@ -30,19 +28,6 @@ export class TournamentLeaderboard extends LeaderboardBase {
 		});
 
 		this.components.push(this.formatsInput);
-	}
-
-	updateCachedLeaderboardEntries(): void {
-		const sources = this.selectedFormatIds.length ? this.selectedFormatIds : undefined;
-		if (this.selectedCycle === Storage.allTimeCycle) {
-			this.cachedLeaderboardEntries = Storage.getAllTimePointsCache(this.htmlPage.room, this.leaderboardType, sources);
-		} else if (this.selectedCycle === Storage.annualCycle) {
-			this.cachedLeaderboardEntries = (sources ?
-				Storage.getAnnualSourcePointsCache(this.htmlPage.room, this.leaderboardType, sources) :
-				Storage.getAnnualPointsCache(this.htmlPage.room, this.leaderboardType)) || [];
-		} else {
-			super.updateCachedLeaderboardEntries();
-		}
 	}
 
 	getFormatId(input: string): string {

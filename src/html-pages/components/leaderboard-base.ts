@@ -67,6 +67,13 @@ export abstract class LeaderboardBase extends ComponentBase<ILeaderboardProps> {
 		this.onUpdateLeaderboardParameters(true);
 	}
 
+	/** Adds the annual and all time leaderboards as selectable cycles in rooms that support them */
+	addAllTimeCycles(): void {
+		if (Storage.hasAllTimeLeaderboard(this.htmlPage.room.id, this.leaderboardType)) {
+			this.cycleOptions.splice(1, 0, Storage.annualCycle, Storage.allTimeCycle);
+		}
+	}
+
 	setCycle(cycle: string): boolean {
 		if (!this.cycleOptions.includes(cycle)) return false;
 
@@ -137,7 +144,17 @@ export abstract class LeaderboardBase extends ComponentBase<ILeaderboardProps> {
 	}
 
 	updateCachedLeaderboardEntries(): void {
-		if (this.selectedCycle === Storage.currentCycle) {
+		if (this.selectedCycle === Storage.allTimeCycle) {
+			this.cachedLeaderboardEntries = Storage.getAllTimePointsCache(this.htmlPage.room, this.leaderboardType,
+				this.selectedFormatIds.length ? this.selectedFormatIds : undefined);
+		} else if (this.selectedCycle === Storage.annualCycle) {
+			if (this.selectedFormatIds.length) {
+				this.cachedLeaderboardEntries = Storage.getAnnualSourcePointsCache(this.htmlPage.room, this.leaderboardType,
+					this.selectedFormatIds);
+			} else {
+				this.cachedLeaderboardEntries = Storage.getAnnualPointsCache(this.htmlPage.room, this.leaderboardType) || [];
+			}
+		} else if (this.selectedCycle === Storage.currentCycle) {
 			if (this.selectedFormatIds.length) {
 				this.cachedLeaderboardEntries = Storage.getSourcePointsCache(this.htmlPage.room, this.leaderboardType,
 					this.selectedFormatIds);

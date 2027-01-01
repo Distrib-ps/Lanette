@@ -14,6 +14,8 @@ export class GameLeaderboard extends LeaderboardBase {
 			pointsName: 'bit',
 		}));
 
+		this.addAllTimeCycles();
+
 		this.formatsInput = new GameTextInput(htmlPage, this.commandPrefix, this.formatsInputCommand, {
 			label: "Filter by game(s)",
 			textArea: true,

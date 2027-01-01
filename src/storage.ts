@@ -397,8 +397,8 @@ export class Storage {
 	}
 
 	hasAllTimeLeaderboard(roomid: string, leaderboardType: LeaderboardType): boolean {
-		return leaderboardType === this.tournamentLeaderboard && !!Config.allTimeTournamentLeaderboards &&
-			Config.allTimeTournamentLeaderboards.includes(roomid);
+		return (leaderboardType === this.tournamentLeaderboard || leaderboardType === this.gameLeaderboard) &&
+			!!Config.allTimeLeaderboards && Config.allTimeLeaderboards.includes(roomid);
 	}
 
 	/** Adds the annual and current points in `from` to the points from previous years in `to` */
@@ -413,40 +413,43 @@ export class Storage {
 		}
 	}
 
-	/** Restores the points from previous years using the archived cycles that ended with an annual reset (only done once per room) */
+	/** Restores the points from previous years using the archived cycles that ended with an annual reset (only done once per leaderboard) */
 	importPreviousYears(roomid: string): void {
-		if (!(roomid in this.databases) || !this.hasAllTimeLeaderboard(roomid, this.tournamentLeaderboard)) return;
-
-		const leaderboard = this.databases[roomid].tournamentLeaderboard;
-		if (!leaderboard || leaderboard.previousYearsImported) return;
+		if (!(roomid in this.databases)) return;
 
 		// sorted from newest to oldest
 		const previousCycles = roomid in this.archiveDatabases ? this.archiveDatabases[roomid].previousCycles || [] : [];
-		for (let i = 0; i < previousCycles.length; i++) {
-			const archivedLeaderboard = previousCycles[i].tournamentLeaderboard;
-			if (!archivedLeaderboard) continue;
 
-			const endDate = previousCycles[i].cycleEndDate;
-			if (!endDate.startsWith("12/31/") && !endDate.startsWith("1/1/")) continue;
+		for (const type of this.allLeaderboardTypes) {
+			const leaderboard = this.databases[roomid][type];
+			if (!leaderboard || leaderboard.previousYearsImported || !this.hasAllTimeLeaderboard(roomid, type)) continue;
 
-			// if annual points were carried over then this leaderboard was not reset and the points are still counted in a later cycle
-			const nextLeaderboard = i === 0 ? leaderboard : previousCycles[i - 1].tournamentLeaderboard;
-			if (nextLeaderboard && Object.values(nextLeaderboard.entries).some(x => x.annual)) continue;
+			for (let i = 0; i < previousCycles.length; i++) {
+				const archivedLeaderboard = previousCycles[i][type];
+				if (!archivedLeaderboard) continue;
 
-			for (const id in archivedLeaderboard.entries) {
-				const archivedEntry = archivedLeaderboard.entries[id];
-				if (!archivedEntry.annual && !archivedEntry.current) continue;
+				const endDate = previousCycles[i].cycleEndDate;
+				if (!endDate.startsWith("12/31/") && !endDate.startsWith("1/1/")) continue;
 
-				if (!(id in leaderboard.entries)) this.createLeaderboardEntry(leaderboard, archivedEntry.name, id);
-				this.addPreviousYearsPoints(leaderboard.entries[id], archivedEntry);
+				// if annual points were carried over then this leaderboard was not reset and the points are still counted in a later cycle
+				const nextLeaderboard = i === 0 ? leaderboard : previousCycles[i - 1][type];
+				if (nextLeaderboard && Object.values(nextLeaderboard.entries).some(x => x.annual)) continue;
+
+				for (const id in archivedLeaderboard.entries) {
+					const archivedEntry = archivedLeaderboard.entries[id];
+					if (!archivedEntry.annual && !archivedEntry.current) continue;
+
+					if (!(id in leaderboard.entries)) this.createLeaderboardEntry(leaderboard, archivedEntry.name, id);
+					this.addPreviousYearsPoints(leaderboard.entries[id], archivedEntry);
+				}
+
+				for (const source of archivedLeaderboard.sources) {
+					if (!leaderboard.sources.includes(source)) leaderboard.sources.push(source);
+				}
 			}
 
-			for (const source of archivedLeaderboard.sources) {
-				if (!leaderboard.sources.includes(source)) leaderboard.sources.push(source);
-			}
+			leaderboard.previousYearsImported = true;
 		}
-
-		leaderboard.previousYearsImported = true;
 	}
 
 	formatCycleTime(time: number): string {

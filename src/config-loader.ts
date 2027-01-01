@@ -67,9 +67,7 @@ export function load(config: typeof Config): typeof Config {
 		config.tournamentGamesSubRoom = objectKeysToRoomId(stringObjectToRoomIds(config.tournamentGamesSubRoom));
 	}
 	if (config.tournamentGamesSameRoom) config.tournamentGamesSameRoom = arrayToRoomIds(config.tournamentGamesSameRoom);
-	if (config.allTimeTournamentLeaderboards) {
-		config.allTimeTournamentLeaderboards = arrayToRoomIds(config.allTimeTournamentLeaderboards);
-	}
+	if (config.allTimeLeaderboards) config.allTimeLeaderboards = arrayToRoomIds(config.allTimeLeaderboards);
 	if (config.showGameTrainerCards) config.showGameTrainerCards = arrayToRoomIds(config.showGameTrainerCards);
 	if (config.gameTrainerCardRequirements) objectKeysToRoomId(config.gameTrainerCardRequirements);
 	if (config.showGameHostBoxes) config.showGameHostBoxes = arrayToRoomIds(config.showGameHostBoxes);

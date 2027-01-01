@@ -265,9 +265,9 @@ export let randomTournamentTimers: Dict<number> = {};
 export let tournamentRules: Dict<string> = {};
 
 /**
- * A list of rooms (roomids) that have an all time tournament leaderboard in addition to the current and annual leaderboards
+ * A list of rooms (roomids) that have an all time leaderboard (tournament and game) in addition to the current and annual leaderboards
  */
-export let allTimeTournamentLeaderboards: string[] = [];
+export let allTimeLeaderboards: string[] = [];
 
 /**
  * A list of rooms (roomids) where tournament trainer cards are shown for winners
