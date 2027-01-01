@@ -401,12 +401,12 @@ export class Storage {
 			!!Config.allTimeLeaderboards && Config.allTimeLeaderboards.includes(roomid);
 	}
 
-	/** Adds the annual and current points in `from` to the points from previous years in `to` */
-	private addPreviousYearsPoints(to: ILeaderboardEntry, from: ILeaderboardEntry): void {
-		to.previousYears = (to.previousYears || 0) + from.annual + from.current;
+	/** Adds the annual and current points (or only annual points) in `from` to the points from previous years in `to` */
+	private addPreviousYearsPoints(to: ILeaderboardEntry, from: ILeaderboardEntry, annualOnly?: boolean): void {
+		to.previousYears = (to.previousYears || 0) + from.annual + (annualOnly ? 0 : from.current);
 
 		if (!to.previousYearsSources) to.previousYearsSources = {};
-		for (const sources of [from.annualSources, from.sources]) {
+		for (const sources of annualOnly ? [from.annualSources] : [from.annualSources, from.sources]) {
 			for (const source in sources) {
 				to.previousYearsSources[source] = (to.previousYearsSources[source] || 0) + sources[source];
 			}
@@ -450,6 +450,40 @@ export class Storage {
 
 			leaderboard.previousYearsImported = true;
 		}
+	}
+
+	/**
+	 * Starts a new annual leaderboard without ending the current cycle; points from the current cycle count towards the new year
+	 *
+	 * Only affects leaderboards that track all time points so that no points are lost
+	 */
+	async clearAnnualPoints(roomid: string): Promise<boolean> {
+		if (!(roomid in this.databases)) return false;
+
+		const types = this.allLeaderboardTypes.filter(x => this.databases[roomid][x] && this.hasAllTimeLeaderboard(roomid, x));
+		if (!types.length) return false;
+
+		await this.saveDatabaseSnapshot(roomid);
+
+		// must happen before annual points are cleared
+		this.importPreviousYears(roomid);
+
+		const database = this.databases[roomid];
+		for (const type of types) {
+			const entries = database[type]!.entries;
+			for (const id in entries) {
+				if (!entries[id].annual) continue;
+
+				this.addPreviousYearsPoints(entries[id], entries[id], true);
+				entries[id].annual = 0;
+				entries[id].annualSources = {};
+			}
+		}
+
+		this.updateLeaderboardCaches(roomid, database);
+		this.tryExportDatabase(roomid);
+
+		return true;
 	}
 
 	formatCycleTime(time: number): string {

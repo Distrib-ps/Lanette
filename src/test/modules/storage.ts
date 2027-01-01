@@ -17,7 +17,7 @@ describe("Storage", () => {
 		assertStrictEqual(Storage.getDatabase(caseChange), database);
 	});
 
-	it('should properly track all time points', () => {
+	it('should properly track all time points', async() => {
 		for (const type of [Storage.tournamentLeaderboard, Storage.gameLeaderboard]) {
 			const room = createTestRoom("mochaalltime", "Mocha All Time");
 			const previousConfig = Config.allTimeLeaderboards;
@@ -68,6 +68,18 @@ describe("Storage", () => {
 				assertStrictEqual(getPoints("a"), 368);
 				assertStrictEqual(getPoints("a", ["ou"]), 350);
 				assertStrictEqual(getPoints("b"), 0);
+
+				// starting a new annual leaderboard keeps current and all time points; clearing again should have no effect
+				for (let i = 0; i < 2; i++) {
+					assert(await Storage.clearAnnualPoints(room.id));
+					assertStrictEqual(Storage.getPoints(room, type, "a"), 8);
+					assertStrictEqual(Storage.getAnnualPoints(room, type, "a"), 8);
+					assertStrictEqual(getPoints("a"), 368);
+					assertStrictEqual(getPoints("a", ["ou"]), 350);
+				}
+
+				Config.allTimeLeaderboards = [];
+				assert(!(await Storage.clearAnnualPoints(room.id)));
 			} finally {
 				Config.allTimeLeaderboards = previousConfig;
 				Storage.removeDatabase(room.id);

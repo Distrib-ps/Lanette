@@ -784,6 +784,34 @@ export const commands: BaseCommandDefinitions = {
 		aliases: ['resetleaderboard'],
 		description: ["ends the current leaderboard cycle and starts a new one"],
 	},
+	clearannualleaderboard: {
+		command(target, room, user) {
+			if (this.isPm(room) || !user.hasRank(room, 'roomowner')) return;
+
+			Storage.clearAnnualPoints(room.id)
+				.then(cleared => {
+					const currentRoom = Rooms.get(room.id);
+					if (!currentRoom) return;
+
+					if (!cleared) {
+						currentRoom.say("There is no all time leaderboard for the " + currentRoom.title + " room.");
+						return;
+					}
+
+					currentRoom.say("The annual leaderboard was cleared. The current and all time leaderboards were not changed.");
+					currentRoom.modnote(user.name + " cleared the annual leaderboard.");
+				})
+				.catch((e: Error) => {
+					const currentRoom = Rooms.get(room.id);
+					if (currentRoom) currentRoom.say("An error occurred while clearing the annual leaderboard.");
+
+					Tools.logException(e, Config.commandCharacter + "clearannualleaderboard in " + room.id);
+				});
+		},
+		chatOnly: true,
+		aliases: ['resetannualleaderboard'],
+		description: ["starts a new annual leaderboard without changing the current and all time leaderboards"],
+	},
 	clearleaderboardpoints: {
 		command(target, room, user) {
 			if (this.isPm(room) || !user.hasRank(room, 'roomowner')) return;
