@@ -15,6 +15,9 @@ interface ILeaderboardEntry {
 	annualSources: Dict<number>;
 	current: number;
 	name: string;
+	/** Points from years before the current annual leaderboard; only tracked for `Config.allTimeTournamentLeaderboards` */
+	previousYears?: number;
+	previousYearsSources?: Dict<number>;
 	sources: Dict<number>;
 }
 
@@ -160,6 +163,7 @@ export type LeaderboardType = 'gameLeaderboard' | 'gameHostingLeaderbaord' | 'to
 
 export interface ILeaderboard {
 	entries: Dict<ILeaderboardEntry>;
+	previousYearsImported?: boolean;
 	sources: string[];
 	type: LeaderboardType;
 }

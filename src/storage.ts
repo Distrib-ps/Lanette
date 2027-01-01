@@ -20,6 +20,8 @@ export class Storage {
 	unsortedLeaderboard = 'unsortedLeaderboard' as const;
 
 	currentCycle = 'Current' as const;
+	annualCycle = 'Annual' as const;
+	allTimeCycle = 'All time' as const;
 	manualSource = 'manual' as const;
 
 	databasesDir: string = path.join(Tools.rootFolder, 'databases');
@@ -27,6 +29,8 @@ export class Storage {
 	snapshotsDir: string = path.join(this.databasesDir, 'snapshots');
 	lastExportedDatabaseContents: Dict<string> = {};
 	lastSeenExpirationDuration = Tools.toDurationString(LAST_SEEN_EXPIRATION);
+	/** Built on demand and discarded whenever the leaderboard's points change */
+	leaderboardsAllTimePointsCache: Dict<PartialKeyedDict<LeaderboardType, Dict<ICachedLeaderboardEntry[]>>> = {};
 	leaderboardsAnnualPointsCache: Dict<PartialKeyedDict<LeaderboardType, ICachedLeaderboardEntry[]>> = {};
 	leaderboardsAnnualSourcePointsCache: Dict<PartialKeyedDict<LeaderboardType, Dict<ICachedLeaderboardEntry[]>>> = {};
 	leaderboardsPointsCache: Dict<Dict<PartialKeyedDict<LeaderboardType, ICachedLeaderboardEntry[]>>> = {};
@@ -74,6 +78,10 @@ export class Storage {
 		Object.assign(this.databases, previous.databases);
 
 		if (previous.loadedDatabases) this.loadedDatabases = previous.loadedDatabases;
+
+		for (const id in this.databases) {
+			this.importPreviousYears(id);
+		}
 
 		Tools.unrefProperties(previous);
 	}
@@ -227,9 +235,12 @@ export class Storage {
 				}
 			}
 
-			if (hasLeaderboard) this.updateLeaderboardCaches(id, database);
-
 			this.databases[id] = database;
+
+			if (hasLeaderboard) {
+				this.importPreviousYears(id);
+				this.updateLeaderboardCaches(id, database);
+			}
 		}
 
 		const globalDatabase = this.getGlobalDatabase();
@@ -296,6 +307,9 @@ export class Storage {
 
 		return this.saveDatabaseSnapshot(roomid)
 			.then(() => {
+				// must happen before the current cycle is archived
+				this.importPreviousYears(roomid);
+
 				const database = this.databases[roomid];
 				const cycleTime = this.formatCycleTime(Date.now());
 				const previousCycle: IPreviousCycle = {
@@ -347,8 +361,11 @@ export class Storage {
 				const clearAnnual = (month === 12 && day === 31) || (month === 1 && day === 1);
 				for (const leaderboardType of leaderboardTypes) {
 					if (!database[leaderboardType]) continue;
+					const trackPreviousYears = clearAnnual && this.hasAllTimeLeaderboard(roomid, leaderboardType);
 					for (const i in database[leaderboardType].entries) {
 						const user = database[leaderboardType].entries[i];
+						if (trackPreviousYears) this.addPreviousYearsPoints(user, user);
+
 						if (clearAnnual) {
 							user.annual = 0;
 						} else {
@@ -377,6 +394,59 @@ export class Storage {
 				this.tryExportDatabase(roomid);
 			})
 			.catch((e: Error) => console.log("Error archiving " + roomid + " database: " + e.message));
+	}
+
+	hasAllTimeLeaderboard(roomid: string, leaderboardType: LeaderboardType): boolean {
+		return leaderboardType === this.tournamentLeaderboard && !!Config.allTimeTournamentLeaderboards &&
+			Config.allTimeTournamentLeaderboards.includes(roomid);
+	}
+
+	/** Adds the annual and current points in `from` to the points from previous years in `to` */
+	private addPreviousYearsPoints(to: ILeaderboardEntry, from: ILeaderboardEntry): void {
+		to.previousYears = (to.previousYears || 0) + from.annual + from.current;
+
+		if (!to.previousYearsSources) to.previousYearsSources = {};
+		for (const sources of [from.annualSources, from.sources]) {
+			for (const source in sources) {
+				to.previousYearsSources[source] = (to.previousYearsSources[source] || 0) + sources[source];
+			}
+		}
+	}
+
+	/** Restores the points from previous years using the archived cycles that ended with an annual reset (only done once per room) */
+	importPreviousYears(roomid: string): void {
+		if (!(roomid in this.databases) || !this.hasAllTimeLeaderboard(roomid, this.tournamentLeaderboard)) return;
+
+		const leaderboard = this.databases[roomid].tournamentLeaderboard;
+		if (!leaderboard || leaderboard.previousYearsImported) return;
+
+		// sorted from newest to oldest
+		const previousCycles = roomid in this.archiveDatabases ? this.archiveDatabases[roomid].previousCycles || [] : [];
+		for (let i = 0; i < previousCycles.length; i++) {
+			const archivedLeaderboard = previousCycles[i].tournamentLeaderboard;
+			if (!archivedLeaderboard) continue;
+
+			const endDate = previousCycles[i].cycleEndDate;
+			if (!endDate.startsWith("12/31/") && !endDate.startsWith("1/1/")) continue;
+
+			// if annual points were carried over then this leaderboard was not reset and the points are still counted in a later cycle
+			const nextLeaderboard = i === 0 ? leaderboard : previousCycles[i - 1].tournamentLeaderboard;
+			if (nextLeaderboard && Object.values(nextLeaderboard.entries).some(x => x.annual)) continue;
+
+			for (const id in archivedLeaderboard.entries) {
+				const archivedEntry = archivedLeaderboard.entries[id];
+				if (!archivedEntry.annual && !archivedEntry.current) continue;
+
+				if (!(id in leaderboard.entries)) this.createLeaderboardEntry(leaderboard, archivedEntry.name, id);
+				this.addPreviousYearsPoints(leaderboard.entries[id], archivedEntry);
+			}
+
+			for (const source of archivedLeaderboard.sources) {
+				if (!leaderboard.sources.includes(source)) leaderboard.sources.push(source);
+			}
+		}
+
+		leaderboard.previousYearsImported = true;
 	}
 
 	formatCycleTime(time: number): string {
@@ -709,6 +779,8 @@ export class Storage {
 	}
 
 	updateLeaderboardPointsCaches(roomid: string, leaderboard: ILeaderboard): void {
+		if (roomid in this.leaderboardsAllTimePointsCache) delete this.leaderboardsAllTimePointsCache[roomid][leaderboard.type];
+
 		const users = Object.keys(leaderboard.entries);
 
 		const allPoints = this.getAllPoints(leaderboard);
@@ -782,6 +854,37 @@ export class Storage {
 			leaderboard, sourcePoints.annual);
 		this.leaderboardsSourcePointsCache[roomid][this.currentCycle][leaderboard.type]![sourceKey] = this.sortPointsCache(users,
 			leaderboard, sourcePoints.current);
+	}
+
+	/** Returns the all time leaderboard, optionally only counting points from the given sources */
+	getAllTimePointsCache(room: Room, leaderboardType: LeaderboardType, sources?: readonly string[]): ICachedLeaderboardEntry[] {
+		const leaderboard = this.getDatabase(room)[leaderboardType];
+		if (!leaderboard) return [];
+
+		if (!(room.id in this.leaderboardsAllTimePointsCache)) this.leaderboardsAllTimePointsCache[room.id] = {};
+		if (!this.leaderboardsAllTimePointsCache[room.id][leaderboardType]) {
+			this.leaderboardsAllTimePointsCache[room.id][leaderboardType] = {};
+		}
+
+		const cache = this.leaderboardsAllTimePointsCache[room.id][leaderboardType]!;
+		const key = sources ? this.getSourceCacheKey(sources) : "";
+		if (!(key in cache)) {
+			const points = sources ? this.getSourcePoints(leaderboard, sources.slice()).annual : this.getAllPoints(leaderboard).annual;
+			for (const id in leaderboard.entries) {
+				const entry = leaderboard.entries[id];
+				if (sources) {
+					for (const source of sources) {
+						points[id] += entry.previousYearsSources?.[source] || 0;
+					}
+				} else {
+					points[id] += entry.previousYears || 0;
+				}
+			}
+
+			cache[key] = this.sortPointsCache(Object.keys(leaderboard.entries), leaderboard, points);
+		}
+
+		return cache[key];
 	}
 
 	getAnnualPointsCache(room: Room, leaderboardType: LeaderboardType): ICachedLeaderboardEntry[] | undefined {
@@ -923,6 +1026,22 @@ export class Storage {
 			leaderboard.entries[sourceId].current = 0;
 			leaderboard.entries[destinationId].annual += leaderboard.entries[sourceId].annual;
 			leaderboard.entries[sourceId].annual = 0;
+
+			const sourceEntry = leaderboard.entries[sourceId];
+			const destinationEntry = leaderboard.entries[destinationId];
+			if (sourceEntry.previousYears) {
+				destinationEntry.previousYears = (destinationEntry.previousYears || 0) + sourceEntry.previousYears;
+				delete sourceEntry.previousYears;
+			}
+
+			if (sourceEntry.previousYearsSources) {
+				if (!destinationEntry.previousYearsSources) destinationEntry.previousYearsSources = {};
+				for (const source in sourceEntry.previousYearsSources) {
+					destinationEntry.previousYearsSources[source] = (destinationEntry.previousYearsSources[source] || 0) +
+						sourceEntry.previousYearsSources[source];
+				}
+				delete sourceEntry.previousYearsSources;
+			}
 		}
 
 		if (database.gameAchievements && sourceId in database.gameAchievements) {

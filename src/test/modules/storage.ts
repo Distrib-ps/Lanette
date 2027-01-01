@@ -1,4 +1,5 @@
-import { assertStrictEqual, createTestRoom } from "../test-tools";
+import type { ILeaderboard, ILeaderboardEntry } from "../../types/storage";
+import { assert, assertStrictEqual, createTestRoom } from "../test-tools";
 
 /* eslint-env mocha */
 
@@ -14,5 +15,62 @@ describe("Storage", () => {
 		const caseChange = Rooms.renameRoom(room, "newname", "newname");
 		Storage.renameRoom(caseChange, "newname");
 		assertStrictEqual(Storage.getDatabase(caseChange), database);
+	});
+
+	it('should properly track all time tournament points', () => {
+		const room = createTestRoom("mochaalltime", "Mocha All Time");
+		const previousConfig = Config.allTimeTournamentLeaderboards;
+		const type = Storage.tournamentLeaderboard;
+		const entry = (name: string, annual: number, current: number): ILeaderboardEntry => ({
+			annual, annualSources: annual ? {ou: annual} : {}, current, name, sources: current ? {uu: current} : {},
+		});
+		const leaderboard = (entries: Dict<ILeaderboardEntry>): ILeaderboard => ({entries, sources: ['ou', 'uu'], type});
+		const getPoints = (id: string, sources?: string[]) => {
+			const cached = Storage.getAllTimePointsCache(room, type, sources).find(x => x.id === id);
+			return cached ? cached.points : 0;
+		};
+
+		try {
+			Config.allTimeTournamentLeaderboards = [room.id];
+			assert(Storage.hasAllTimeLeaderboard(room.id, type));
+			assert(!Storage.hasAllTimeLeaderboard(room.id, Storage.gameLeaderboard));
+			assert(!Storage.hasAllTimeLeaderboard("mocha", type));
+
+			const database = Storage.getDatabase(room);
+			database.tournamentLeaderboard = leaderboard({a: entry("A", 50, 5)});
+			Storage.getArchiveDatabase(room).previousCycles = [
+				// regular cycle that is already included in annual points
+				{cycleStartDate: "1/1/2026", cycleEndDate: "1/16/2026", tournamentLeaderboard: leaderboard({a: entry("A", 0, 50)})},
+				// annual reset
+				{cycleStartDate: "12/16/2025", cycleEndDate: "1/1/2026", tournamentLeaderboard: leaderboard({
+					a: entry("A", 100, 10), b: entry("B", 200, 0),
+				})},
+				// ended on a reset date but the points were carried over
+				{cycleStartDate: "12/1/2024", cycleEndDate: "12/31/2024", tournamentLeaderboard: leaderboard({a: entry("A", 40, 0)})},
+			];
+
+			// importing more than once should have no effect
+			Storage.importPreviousYears(room.id);
+			Storage.importPreviousYears(room.id);
+			Storage.updateLeaderboardCaches(room.id, database);
+
+			assertStrictEqual(getPoints("a"), 165);
+			assertStrictEqual(getPoints("a", ["ou"]), 150);
+			assertStrictEqual(getPoints("a", ["ou", "uu"]), 165);
+			assertStrictEqual(getPoints("b"), 200);
+			assertStrictEqual(Storage.getAnnualPoints(room, type, "a"), 55);
+
+			Storage.addPoints(room, type, "A", 3, "uu");
+			assertStrictEqual(getPoints("a"), 168);
+
+			Storage.transferData(room.id, "B", "A");
+			assertStrictEqual(getPoints("a"), 368);
+			assertStrictEqual(getPoints("a", ["ou"]), 350);
+			assertStrictEqual(getPoints("b"), 0);
+		} finally {
+			Config.allTimeTournamentLeaderboards = previousConfig;
+			Storage.removeDatabase(room.id);
+			Rooms.remove(room);
+		}
 	});
 });

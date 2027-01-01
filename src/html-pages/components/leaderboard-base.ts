@@ -72,7 +72,7 @@ export abstract class LeaderboardBase extends ComponentBase<ILeaderboardProps> {
 
 		if (this.selectedCycle !== cycle) {
 			const database = Storage.getDatabase(this.htmlPage.room);
-			if (cycle === Storage.currentCycle) {
+			if (cycle === Storage.currentCycle || cycle === Storage.annualCycle || cycle === Storage.allTimeCycle) {
 				this.cycleLeaderboard = database[this.leaderboardType];
 			} else {
 				const parts = cycle.split(" - ");

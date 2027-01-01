@@ -502,11 +502,14 @@ export const commands: BaseCommandDefinitions = {
 			let startPosition = 0;
 			let source: IFormat | IGameFormat | undefined;
 			let annual = false;
+			let allTime = false;
 			for (const option of targets) {
 				const id = Tools.toId(option);
 				if (Tools.isInteger(id)) {
 					if (startPosition) return this.say("You can only specify 1 position on the " + leaderboardName + ".");
 					startPosition = parseInt(id);
+				} else if (id === 'alltime' && Storage.hasAllTimeLeaderboard(leaderboardRoom.id, leaderboardType)) {
+					allTime = true;
 				} else if (id === 'annual' || id === 'alltime') {
 					annual = true;
 				} else {
@@ -526,8 +529,12 @@ export const commands: BaseCommandDefinitions = {
 				}
 			}
 
+			if (annual && allTime) return this.say("You can only specify 1 of annual or all time.");
+
 			let cachedEntries: ICachedLeaderboardEntry[] | undefined;
-			if (annual) {
+			if (allTime) {
+				cachedEntries = Storage.getAllTimePointsCache(leaderboardRoom, leaderboardType, source ? [source.id] : undefined);
+			} else if (annual) {
 				if (source) {
 					cachedEntries = Storage.getAnnualSourcePointsCache(leaderboardRoom, leaderboardType, [source.id]);
 				} else {
@@ -563,7 +570,7 @@ export const commands: BaseCommandDefinitions = {
 			let endPosition = startPosition + positions;
 			if (endPosition > cachedEntries.length) endPosition = cachedEntries.length;
 
-			const html = "<b>" + (annual ? "Annual " : "") + (source ? source.name + " " : "") + "Top " + endPosition + " of " +
+			const html = "<b>" + (allTime ? "All time " : annual ? "Annual " : "") + (source ? source.name + " " : "") + "Top " + endPosition + " of " +
 				cachedEntries.length + "</b><hr />" + output.join(", ");
 
 			if (cmd === 'topprivate' || cmd === 'topbitsprivate') {
@@ -573,10 +580,10 @@ export const commands: BaseCommandDefinitions = {
 			}
 		},
 		aliases: ['top', 'lb', 'topprivate'].concat(tournamentLeaderboardAliases, gameLeaderboardAliases),
-		syntax: ["{format | starting position | annual}"],
-		pmSyntax: ["[room], {format | starting position | annual}"],
+		syntax: ["{format | starting position | annual | all time}"],
+		pmSyntax: ["[room], {format | starting position | annual | all time}"],
 		description: ["displays the room's leaderboard, optionally for the given format, from the given starting position, or " +
-			"the sannual leaderboard"],
+			"the annual or all time leaderboard"],
 	},
 	rank: {
 		command(target, room, user, cmd) {
@@ -645,6 +652,11 @@ export const commands: BaseCommandDefinitions = {
 				annualCache = Storage.getAnnualPointsCache(targetRoom, leaderboardType);
 			}
 
+			let allTimeCache: ICachedLeaderboardEntry[] | undefined;
+			if (Storage.hasAllTimeLeaderboard(targetRoom.id, leaderboardType)) {
+				allTimeCache = Storage.getAllTimePointsCache(targetRoom, leaderboardType, source ? [source.id] : undefined);
+			}
+
 			const pointsName = game ? "bit" : "point";
 			const results: string[] = [];
 			if (position) {
@@ -660,6 +672,12 @@ export const commands: BaseCommandDefinitions = {
 					results.push("#" + position + " on the annual " + targetRoom.title + " " + (source ? source.name + " " : "") +
 						" " + leaderboardName + " is " + leaderboard.entries[annualCache[index].id].name + " with " +
 						annualCache[index].points + " " + pointsName + (annualCache[index].points !== 1 ? "s" : "") + ".");
+				}
+
+				if (allTimeCache && allTimeCache[index]) {
+					results.push("#" + position + " on the all time " + targetRoom.title + " " + (source ? source.name + " " : "") +
+						" " + leaderboardName + " is " + leaderboard.entries[allTimeCache[index].id].name + " with " +
+						allTimeCache[index].points + " " + pointsName + (allTimeCache[index].points !== 1 ? "s" : "") + ".");
 				}
 
 				if (!results.length) {
@@ -699,6 +717,16 @@ export const commands: BaseCommandDefinitions = {
 							"on the annual " + targetRoom.title + " " + (source ? source.name + " " : "") + " " + leaderboardName + " " +
 							"with " + annualCache[annualIndex].points + " " + pointsName +
 							(annualCache[annualIndex].points !== 1 ? "s" : "") + ".");
+					}
+				}
+
+				if (allTimeCache) {
+					const allTimeIndex = allTimeCache.findIndex(x => x.id === targetUser);
+					if (allTimeIndex !== -1) {
+						results.push((self ? "You are" : leaderboard.entries[targetUser].name + " is") + " #" + (allTimeIndex + 1) + " " +
+							"on the all time " + targetRoom.title + " " + (source ? source.name + " " : "") + " " + leaderboardName + " " +
+							"with " + allTimeCache[allTimeIndex].points + " " + pointsName +
+							(allTimeCache[allTimeIndex].points !== 1 ? "s" : "") + ".");
 					}
 				}
 
